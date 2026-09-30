@@ -27,6 +27,16 @@ sudo modprobe i2c-dev
 sudo usermod -aG i2c "$USER"   # 反映には再ログインが必要
 ```
 
+### Linux（Arch 系: Arch Linux / CachyOS / EndeavourOS など）
+
+```bash
+sudo pacman -S ddcutil
+sudo modprobe i2c-dev
+sudo usermod -aG i2c "$USER"   # 反映には再ログインが必要
+```
+
+`i2c-dev` を起動時に自動で読み込むには、`echo i2c-dev | sudo tee /etc/modules-load.d/i2c-dev.conf` を実行します（`i2c-tools` パッケージが入っていれば設定済みです）。
+
 `/dev/i2c-*` の `Permission denied` が出る場合は [i2c permissions](https://www.ddcutil.com/i2c_permissions) を参照してください。
 
 ## 2. P2725QE の入力値を確認する
