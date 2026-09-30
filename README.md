@@ -61,9 +61,10 @@ ddcutil getvcp 60       # 現在の入力値を表示する（例: "sl=0x0f" な
 m1ddc display list      # P2725QE が認識されているか確認する
 ```
 
-m1ddc には入力値を読み取る `get input` コマンドがありません。値は Linux 側の `ddcutil capabilities` で調べるか、参考値を `m1ddc set input <値>` で試してください。
+m1ddc の README には載っていませんが、`get input` で現在の入力値を読める場合があります。モニターが応答しない場合は、Linux 側の `ddcutil capabilities` で調べるか、参考値を `m1ddc set input <値>` で試してください。
 
 ```bash
+m1ddc get input         # 現在の入力値を表示する（応答しないモニターもある）
 m1ddc set input 27      # 例: USB-C に切り替わるか試す
 ```
 
@@ -93,10 +94,11 @@ LINUX_INPUT=15  # Linux が接続されている入力
 
 ### macOS
 
-1. 「ショートカット」アプリで新規ショートカットを作り、「シェルスクリプトを実行」アクションを追加します。
-2. スクリプト欄に `~/monitor-switch/monitor-switch linux` と入力します。
-3. ショートカットの詳細設定で「キーボードショートカットを追加」から、任意のキーを割り当てます。
-4. `mac` 用も同じ手順で作ります。
+1. 「ショートカット」アプリの「設定」→「詳細」で「スクリプトの実行を許可」をオンにします。
+2. 新規ショートカットを作り、「シェルスクリプトを実行」アクションを追加します。
+3. スクリプト欄に `~/monitor-switch/monitor-switch linux` と入力します。
+4. ショートカットの詳細設定で「キーボードショートカットを追加」から、任意のキーを割り当てます。
+5. `mac` 用も同じ手順で作ります。
 
 スクリプトは `/opt/homebrew/bin` を PATH に追加するので、ショートカット経由の実行でも m1ddc が見つかります。
 
