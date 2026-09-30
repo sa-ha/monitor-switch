@@ -1,9 +1,9 @@
 #!/bin/sh
-# monitor-input - Dell P2725QE の入力ソースを切り替える
+# monitor-switch - Dell P2725QE の入力ソースを切り替える
 #
 # 使い方:
-#   ./monitor-input mac     Mac が接続されている入力へ切り替える
-#   ./monitor-input linux   Linux が接続されている入力へ切り替える
+#   ./monitor-switch mac     Mac が接続されている入力へ切り替える
+#   ./monitor-switch linux   Linux が接続されている入力へ切り替える
 #
 # 仕様:
 #   - 引数は「実行している端末」ではなく「切り替え先」を表す
@@ -21,7 +21,7 @@ MAC_INPUT=27    # 要実機確認
 LINUX_INPUT=15  # 要実機確認
 # -------------------------------------------------------------------
 
-usage="usage: monitor-input mac|linux"
+usage="usage: monitor-switch mac|linux"
 
 case "$1" in
   mac) input="$MAC_INPUT" ;;

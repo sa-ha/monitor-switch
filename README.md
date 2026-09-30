@@ -1,13 +1,13 @@
-# monitor-input
+# monitor-switch
 
 Dell P2725QE の入力ソースを切り替える小さなシェルスクリプトです。macOS では [m1ddc](https://github.com/waydabber/m1ddc)、Linux では [ddcutil](https://www.ddcutil.com/) を使います。
 
 ```bash
-./monitor-input mac     # Mac が接続されている入力へ切り替える
-./monitor-input linux   # Linux が接続されている入力へ切り替える
+./monitor-switch mac     # Mac が接続されている入力へ切り替える
+./monitor-switch linux   # Linux が接続されている入力へ切り替える
 ```
 
-引数は「実行している端末」ではなく「切り替え先」です。Mac 上で `./monitor-input linux` を実行すると、P2725QE が Linux 側の入力に切り替わります。
+引数は「実行している端末」ではなく「切り替え先」です。Mac 上で `./monitor-switch linux` を実行すると、P2725QE が Linux 側の入力に切り替わります。
 
 ## 1. 必要なツールをインストールする
 
@@ -61,7 +61,7 @@ m1ddc set input 27      # 例: USB-C に切り替わるか試す
 
 ## 3. スクリプト内の 2 つの値を設定する
 
-`monitor-input` の冒頭を、確認した値に書き換えます。m1ddc と ddcutil のどちらにも同じ 10 進数の値を渡します。
+`monitor-switch` の冒頭を、確認した値に書き換えます。m1ddc と ddcutil のどちらにも同じ 10 進数の値を渡します。
 
 ```bash
 MAC_INPUT=27    # Mac が接続されている入力
@@ -71,20 +71,20 @@ LINUX_INPUT=15  # Linux が接続されている入力
 ## 4. 実行する
 
 ```bash
-./monitor-input mac
-./monitor-input linux
+./monitor-switch mac
+./monitor-switch linux
 ```
 
 対象は m1ddc / ddcutil が既定で選ぶディスプレイです。複数のモニターをつないでいて P2725QE 以外が選ばれる場合は、スクリプト内のコマンドに `m1ddc display <番号>` や `ddcutil --display <番号>` を付け足してください。
 
 ## 5. キーボードショートカットに登録する
 
-以下の例では、リポジトリを `~/monitor-input` に置いた前提で書いています。パスは環境に合わせてください。
+以下の例では、リポジトリを `~/monitor-switch` に置いた前提で書いています。パスは環境に合わせてください。
 
 ### macOS
 
 1. 「ショートカット」アプリで新規ショートカットを作り、「シェルスクリプトを実行」アクションを追加します。
-2. スクリプト欄に `~/monitor-input/monitor-input linux` と入力します。
+2. スクリプト欄に `~/monitor-switch/monitor-switch linux` と入力します。
 3. ショートカットの詳細設定で「キーボードショートカットを追加」から、任意のキーを割り当てます。
 4. `mac` 用も同じ手順で作ります。
 
@@ -94,12 +94,12 @@ LINUX_INPUT=15  # Linux が接続されている入力
 
 「設定」→「キーボード」→「キーボードショートカットの表示とカスタマイズ」→「カスタムショートカット」で、次のように追加します。
 
-- 名前: `Monitor: Mac`、コマンド: `/home/<user>/monitor-input/monitor-input mac`
-- 名前: `Monitor: Linux`、コマンド: `/home/<user>/monitor-input/monitor-input linux`
+- 名前: `Monitor: Mac`、コマンド: `/home/<user>/monitor-switch/monitor-switch mac`
+- 名前: `Monitor: Linux`、コマンド: `/home/<user>/monitor-switch/monitor-switch linux`
 
 ### Linux（Hyprland）
 
 ```ini
-bind = SUPER CTRL, M, exec, ~/monitor-input/monitor-input mac
-bind = SUPER CTRL, L, exec, ~/monitor-input/monitor-input linux
+bind = SUPER CTRL, M, exec, ~/monitor-switch/monitor-switch mac
+bind = SUPER CTRL, L, exec, ~/monitor-switch/monitor-switch linux
 ```
