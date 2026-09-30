@@ -1,0 +1,54 @@
+#!/bin/sh
+# monitor-input - Dell P2725QE の入力ソースを切り替える
+#
+# 使い方:
+#   ./monitor-input mac     Mac が接続されている入力へ切り替える
+#   ./monitor-input linux   Linux が接続されている入力へ切り替える
+#
+# 仕様:
+#   - 引数は「実行している端末」ではなく「切り替え先」を表す
+#   - macOS (Darwin) では m1ddc、Linux では ddcutil で VCP 0x60 (Input Source) を設定する
+#   - 値は 10 進数。m1ddc / ddcutil のどちらにも同じ値を渡す
+#
+# 制限事項:
+#   - 対象は既定のディスプレイ (m1ddc / ddcutil が最初に見つけたもの) のみ
+#   - m1ddc は Apple Silicon Mac 専用
+#   - 下の MAC_INPUT / LINUX_INPUT は一般的な参考値。P2725QE 実機で確認して書き換えること
+
+# ---- 設定: P2725QE 実機で確認した値に書き換える (README 参照) ----
+# 参考値: DisplayPort 1 = 15, HDMI 1 = 17, USB-C = 27
+MAC_INPUT=27    # 要実機確認
+LINUX_INPUT=15  # 要実機確認
+# -------------------------------------------------------------------
+
+usage="usage: monitor-input mac|linux"
+
+case "$1" in
+  mac) input="$MAC_INPUT" ;;
+  linux) input="$LINUX_INPUT" ;;
+  "") echo "$usage" >&2; exit 2 ;;
+  *) echo "unknown target: $1" >&2; echo "$usage" >&2; exit 2 ;;
+esac
+
+case "$(uname -s)" in
+  Darwin)
+    # キーボードショートカット経由で実行すると Homebrew の PATH が通っていないことがある
+    PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+    command -v m1ddc >/dev/null 2>&1 || { echo "m1ddc is not installed" >&2; exit 1; }
+    set -- m1ddc set input "$input"
+    ;;
+  Linux)
+    command -v ddcutil >/dev/null 2>&1 || { echo "ddcutil is not installed" >&2; exit 1; }
+    set -- ddcutil setvcp 60 "$input"
+    ;;
+  *)
+    echo "unsupported OS: $(uname -s)" >&2
+    exit 1
+    ;;
+esac
+
+"$@" || {
+  status=$?
+  echo "failed (exit $status): $*" >&2
+  exit "$status"
+}
