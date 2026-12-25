@@ -76,7 +76,7 @@ m1ddc set input 27      # 例: USB-C に切り替わるか試す
 `monitor-switch` の冒頭を、確認した値に書き換えます。m1ddc と ddcutil のどちらにも同じ 10 進数の値を渡します。
 
 ```bash
-MAC_INPUT=27    # Mac が接続されている入力
+MAC_INPUT=17    # Mac が接続されている HDMI 入力
 LINUX_INPUT=15  # Linux が接続されている入力
 ```
 

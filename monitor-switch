@@ -25,8 +25,7 @@
 
 # ---- 設定: P2725QE 実機で確認した値に書き換える (README 参照) ----
 # 参考値: DisplayPort 1 = 15, HDMI 1 = 17, USB-C = 27
-# MAC_INPUT はこの Mac で m1ddc get input が 27 を返した値
-MAC_INPUT=27
+MAC_INPUT=17      # HDMI 1 (要実機確認)
 LINUX_INPUT=15    # 要実機確認
 dellModel="P2725QE"
 # -------------------------------------------------------------------
