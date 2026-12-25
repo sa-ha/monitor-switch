@@ -1,54 +1,199 @@
 #!/bin/sh
 # monitor-switch - Dell P2725QE の入力ソースを切り替える
 #
+# 概要:
+#   VCP 0x60 (Input Source) を書き換えて、P2725QE の入力を切り替える。
+#
 # 使い方:
-#   ./monitor-switch mac     Mac が接続されている入力へ切り替える
-#   ./monitor-switch linux   Linux が接続されている入力へ切り替える
+#   ./monitor-switch mac      Mac が接続されている入力へ切り替える
+#   ./monitor-switch linux    Linux が接続されている入力へ切り替える
+#   ./monitor-switch toggle   現在値が Mac 側なら Linux 側へ、Linux 側なら Mac 側へ切り替える
 #
 # 仕様:
-#   - 引数は「実行している端末」ではなく「切り替え先」を表す
-#   - macOS (Darwin) では m1ddc、Linux では ddcutil で VCP 0x60 (Input Source) を設定する
+#   - mac / linux の引数は「実行している端末」ではなく「切り替え先」
+#   - toggle は現在値を読んで、MAC_INPUT と LINUX_INPUT のもう一方へ切り替える
+#   - 現在値がどちらでもないとき、または読み取りに失敗したときは入力を変えない
+#   - macOS (Darwin) では m1ddc、Linux では ddcutil を使う
 #   - 値は 10 進数。m1ddc / ddcutil のどちらにも同じ値を渡す
+#   - 対象はモデル名に P2725QE を含むディスプレイだけ。他のモニターは変えない
 #
 # 制限事項:
-#   - 対象は既定のディスプレイ (m1ddc / ddcutil が最初に見つけたもの) のみ
 #   - m1ddc は Apple Silicon Mac 専用
-#   - 下の MAC_INPUT / LINUX_INPUT は一般的な参考値。P2725QE 実機で確認して書き換えること
+#   - P2725QE が 0 台、または 2 台以上あるときは中止する
+#   - LINUX_INPUT は一般的な参考値。P2725QE 実機で確認して書き換えること
+#   - 失敗時、notify-send があれば通知も出す。無い環境では標準エラーだけ
 
 # ---- 設定: P2725QE 実機で確認した値に書き換える (README 参照) ----
 # 参考値: DisplayPort 1 = 15, HDMI 1 = 17, USB-C = 27
-MAC_INPUT=17    # HDMI 1 (要実機確認)
-LINUX_INPUT=15  # 要実機確認
+# MAC_INPUT はこの Mac で m1ddc get input が 27 を返した値
+MAC_INPUT=27
+LINUX_INPUT=15    # 要実機確認
+dellModel="P2725QE"
 # -------------------------------------------------------------------
 
-usage="usage: monitor-switch mac|linux"
+usage="usage: monitor-switch mac|linux|toggle"
 
-case "$1" in
-  mac) input="$MAC_INPUT" ;;
-  linux) input="$LINUX_INPUT" ;;
-  "") echo "$usage" >&2; exit 2 ;;
-  *) echo "unknown target: $1" >&2; echo "$usage" >&2; exit 2 ;;
-esac
-
-case "$(uname -s)" in
-  Darwin)
-    # キーボードショートカット経由で実行すると Homebrew の PATH が通っていないことがある
-    PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
-    command -v m1ddc >/dev/null 2>&1 || { echo "m1ddc is not installed" >&2; exit 1; }
-    set -- m1ddc set input "$input"
-    ;;
-  Linux)
-    command -v ddcutil >/dev/null 2>&1 || { echo "ddcutil is not installed" >&2; exit 1; }
-    set -- ddcutil setvcp 60 "$input"
-    ;;
-  *)
-    echo "unsupported OS: $(uname -s)" >&2
-    exit 1
-    ;;
-esac
-
-"$@" || {
-  status=$?
-  echo "failed (exit $status): $*" >&2
-  exit "$status"
+# 失敗を標準エラーに書き、通知できればランチャ利用時にも見えるようにする。
+# @param errorMessage {string} 関数名と引数を含む失敗内容
+reportError() {
+    errorMessage=$1
+    printf '%s\n' "$errorMessage" >&2
+    if command -v notify-send >/dev/null 2>&1; then
+        notify-send "Monitor toggle" "$errorMessage" || true
+    fi
 }
+
+# ランチャ経由では Homebrew の PATH が通っていないことがある。
+prepareDarwinPath() {
+    PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+}
+
+# m1ddc display list から P2725QE のディスプレイ番号を 1 つだけ取り出す。
+# @returns {string} ディスプレイ番号。標準出力に 1 行
+findDellDisplayNumber() {
+    listOutput=$(m1ddc display list 2>&1) || {
+        exitStatus=$?
+        reportError "findDellDisplayNumber: m1ddc display list failed (exit $exitStatus): $listOutput"
+        return "$exitStatus"
+    }
+    matchedLines=$(printf '%s\n' "$listOutput" | grep "$dellModel" || true)
+    if [ -z "$matchedLines" ]; then
+        reportError "findDellDisplayNumber: model $dellModel not found. m1ddc display list: $listOutput"
+        return 1
+    fi
+    matchCount=$(printf '%s\n' "$matchedLines" | grep -c .)
+    if [ "$matchCount" -ne 1 ]; then
+        reportError "findDellDisplayNumber: expected 1 $dellModel, found $matchCount: $matchedLines"
+        return 1
+    fi
+    displayNumber=$(printf '%s\n' "$matchedLines" | sed -n 's/^\[\([0-9][0-9]*\)\].*/\1/p')
+    if [ -z "$displayNumber" ]; then
+        reportError "findDellDisplayNumber: could not parse display number from: $matchedLines"
+        return 1
+    fi
+    printf '%s\n' "$displayNumber"
+}
+
+# ddcutil getvcp 60 の出力から sl=0x.. を 10 進数にする。
+# @param commandOutput {string} getvcp の標準出力と標準エラー
+# @returns {string} 10 進の入力値。標準出力に 1 行
+parseDdcutilInput() {
+    commandOutput=$1
+    hexDigits=$(printf '%s\n' "$commandOutput" | sed -n 's/.*sl=0x\([0-9A-Fa-f][0-9A-Fa-f]*\).*/\1/p' | head -n 1)
+    if [ -z "$hexDigits" ]; then
+        reportError "parseDdcutilInput: sl=0x.. not found in: $commandOutput"
+        return 1
+    fi
+    decimalValue=$((0x$hexDigits))
+    printf '%s\n' "$decimalValue"
+}
+
+# 現在の入力値を読む。失敗したら何も書き換えてはならない。
+# @returns {string} 10 進の現在値。標準出力に 1 行
+readCurrentInput() {
+    case "$(uname -s)" in
+        Darwin)
+            prepareDarwinPath
+            if ! command -v m1ddc >/dev/null 2>&1; then
+                reportError "readCurrentInput: m1ddc is not installed"
+                return 1
+            fi
+            displayNumber=$(findDellDisplayNumber) || return 1
+            commandOutput=$(m1ddc display "$displayNumber" get input 2>&1) || {
+                exitStatus=$?
+                reportError "readCurrentInput: m1ddc display $displayNumber get input failed (exit $exitStatus): $commandOutput"
+                return "$exitStatus"
+            }
+            currentInput=$(printf '%s' "$commandOutput" | tr -d '[:space:]')
+            case "$currentInput" in
+                ''|*[!0-9]*)
+                    reportError "readCurrentInput: non-numeric value '$commandOutput' from m1ddc display $displayNumber get input"
+                    return 1
+                    ;;
+            esac
+            printf '%s\n' "$currentInput"
+            ;;
+        Linux)
+            if ! command -v ddcutil >/dev/null 2>&1; then
+                reportError "readCurrentInput: ddcutil is not installed"
+                return 1
+            fi
+            commandOutput=$(ddcutil --model "$dellModel" getvcp 60 2>&1) || {
+                exitStatus=$?
+                reportError "readCurrentInput: ddcutil --model $dellModel getvcp 60 failed (exit $exitStatus): $commandOutput"
+                return "$exitStatus"
+            }
+            parseDdcutilInput "$commandOutput"
+            ;;
+        *)
+            reportError "readCurrentInput: unsupported OS: $(uname -s)"
+            return 1
+            ;;
+    esac
+}
+
+# P2725QE の入力を 10 進値へ書き換える。
+# @param inputValue {string} MAC_INPUT または LINUX_INPUT
+writeInput() {
+    inputValue=$1
+    case "$(uname -s)" in
+        Darwin)
+            prepareDarwinPath
+            if ! command -v m1ddc >/dev/null 2>&1; then
+                reportError "writeInput: m1ddc is not installed (inputValue=$inputValue)"
+                return 1
+            fi
+            displayNumber=$(findDellDisplayNumber) || return 1
+            commandOutput=$(m1ddc display "$displayNumber" set input "$inputValue" 2>&1) || {
+                exitStatus=$?
+                reportError "writeInput: m1ddc display $displayNumber set input $inputValue failed (exit $exitStatus): $commandOutput"
+                return "$exitStatus"
+            }
+            ;;
+        Linux)
+            if ! command -v ddcutil >/dev/null 2>&1; then
+                reportError "writeInput: ddcutil is not installed (inputValue=$inputValue)"
+                return 1
+            fi
+            commandOutput=$(ddcutil --model "$dellModel" setvcp 60 "$inputValue" 2>&1) || {
+                exitStatus=$?
+                reportError "writeInput: ddcutil --model $dellModel setvcp 60 $inputValue failed (exit $exitStatus): $commandOutput"
+                return "$exitStatus"
+            }
+            ;;
+        *)
+            reportError "writeInput: unsupported OS: $(uname -s) (inputValue=$inputValue)"
+            return 1
+            ;;
+    esac
+}
+
+case "${1:-}" in
+    mac)
+        writeInput "$MAC_INPUT" || exit $?
+        ;;
+    linux)
+        writeInput "$LINUX_INPUT" || exit $?
+        ;;
+    toggle)
+        currentInput=$(readCurrentInput) || exit $?
+        if [ "$currentInput" = "$MAC_INPUT" ]; then
+            nextInput=$LINUX_INPUT
+        elif [ "$currentInput" = "$LINUX_INPUT" ]; then
+            nextInput=$MAC_INPUT
+        else
+            reportError "toggle: current input $currentInput is neither MAC_INPUT=$MAC_INPUT nor LINUX_INPUT=$LINUX_INPUT; abort"
+            exit 1
+        fi
+        writeInput "$nextInput" || exit $?
+        ;;
+    "")
+        printf '%s\n' "$usage" >&2
+        exit 2
+        ;;
+    *)
+        reportError "unknown target: $1"
+        printf '%s\n' "$usage" >&2
+        exit 2
+        ;;
+esac

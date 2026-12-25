@@ -3,11 +3,12 @@
 Dell P2725QE の入力ソースを切り替える小さなシェルスクリプトです。macOS では [m1ddc](https://github.com/waydabber/m1ddc)、Linux では [ddcutil](https://www.ddcutil.com/) を使います。
 
 ```bash
-./monitor-switch mac     # Mac が接続されている入力へ切り替える
-./monitor-switch linux   # Linux が接続されている入力へ切り替える
+./monitor-switch mac      # Mac が接続されている入力へ切り替える
+./monitor-switch linux    # Linux が接続されている入力へ切り替える
+./monitor-switch toggle   # 今が Mac 側なら Linux 側へ、Linux 側なら Mac 側へ。どちらでもなければ中止
 ```
 
-引数は「実行している端末」ではなく「切り替え先」です。Mac 上で `./monitor-switch linux` を実行すると、P2725QE が Linux 側の入力に切り替わります。
+`mac` と `linux` は切り替え先です。Mac 上で `./monitor-switch linux` を実行すると、P2725QE が Linux 側の入力に切り替わります。`toggle` は現在の入力を読み、もう一方へ切り替えます。
 
 ## 1. 必要なツールをインストールする
 
@@ -75,7 +76,7 @@ m1ddc set input 27      # 例: USB-C に切り替わるか試す
 `monitor-switch` の冒頭を、確認した値に書き換えます。m1ddc と ddcutil のどちらにも同じ 10 進数の値を渡します。
 
 ```bash
-MAC_INPUT=17    # Mac が接続されている HDMI 入力
+MAC_INPUT=27    # Mac が接続されている入力
 LINUX_INPUT=15  # Linux が接続されている入力
 ```
 
@@ -84,34 +85,24 @@ LINUX_INPUT=15  # Linux が接続されている入力
 ```bash
 ./monitor-switch mac
 ./monitor-switch linux
+./monitor-switch toggle
 ```
 
-対象は m1ddc / ddcutil が既定で選ぶディスプレイです。複数のモニターをつないでいて P2725QE 以外が選ばれる場合は、スクリプト内のコマンドに `m1ddc display <番号>` や `ddcutil --display <番号>` を付け足してください。
+対象はモデル名に `P2725QE` を含むディスプレイだけです。見つからないとき、または 2 台以上あるときは入力を変えません。
 
-## 5. キーボードショートカットに登録する
+## 5. ランチャから起動する
 
-以下の例では、リポジトリを `~/monitor-switch` に置いた前提で書いています。パスは環境に合わせてください。
+リポジトリは `~/Project/monitor-switch` に置きます。専用のキーは割り当てず、Control+P のランチャで `Monitor toggle` を検索します。
 
-### macOS
+### macOS（Tinycast）
 
-1. 「ショートカット」アプリの「設定」→「詳細」で「スクリプトの実行を許可」をオンにします。
-2. 新規ショートカットを作り、「シェルスクリプトを実行」アクションを追加します。
-3. スクリプト欄に `~/monitor-switch/monitor-switch linux` と入力します。
-4. ショートカットの詳細設定で「キーボードショートカットを追加」から、任意のキーを割り当てます。
-5. `mac` 用も同じ手順で作ります。
+Settings → Commands で Custom Commands を有効にし、次を追加します。
 
-スクリプトは `/opt/homebrew/bin` を PATH に追加するので、ショートカット経由の実行でも m1ddc が見つかります。
+- 名前: `Monitor toggle`
+- コマンド: `~/Project/monitor-switch/monitor-switch toggle`
 
-### Linux（GNOME）
+スクリプトは `/opt/homebrew/bin` を PATH に追加するので、ランチャ経由でも m1ddc が見つかります。
 
-「設定」→「キーボード」→「キーボードショートカットの表示とカスタマイズ」→「カスタムショートカット」で、次のように追加します。
+### Linux（Hyprland / fuzzel）
 
-- 名前: `Monitor: Mac`、コマンド: `/home/<user>/monitor-switch/monitor-switch mac`
-- 名前: `Monitor: Linux`、コマンド: `/home/<user>/monitor-switch/monitor-switch linux`
-
-### Linux（Hyprland）
-
-```ini
-bind = SUPER CTRL, M, exec, ~/monitor-switch/monitor-switch mac
-bind = SUPER CTRL, L, exec, ~/monitor-switch/monitor-switch linux
-```
+`~/.local/share/applications/monitor-toggle.desktop` の `Name=Monitor toggle` が、Control+P の fuzzel に出ます。実行先は `~/Project/monitor-switch/monitor-switch toggle` です。
